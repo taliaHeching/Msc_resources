@@ -116,17 +116,20 @@ def lloyd_max_calculate_levels_and_boundaries(pdf, x, N, max_iter=200, tol=1e-8)
 # Disk cache for Lloyd-Max results
 # ---------------------------------------------------------------------------
 
-def make_grid(dist, d=None, n_points=None):
+def make_grid(dist, d=None, n_points=None, x_range=5):
     """Return (x, pdf) for the given distribution."""
     if dist == "gaussian":
         n_points = n_points or 10001
-        x = np.linspace(-5, 5, n_points)
+        x = np.linspace(-x_range, x_range, n_points)
         return x, norm.pdf(x)
     if dist == "beta":
         if d is None:
             raise ValueError("beta requires d")
-        n_points = n_points or 1000
+        n_points = n_points or 10001
         x = np.linspace(-np.sqrt(d) + 0.0001, np.sqrt(d) - 0.0001, n_points)
+        if np.sqrt(d) > x_range:
+            x = np.linspace(-x_range, x_range, n_points)
+    
         pdf = (gamma(d / 2) /
                (np.sqrt(d) * np.sqrt(np.pi) * gamma((d - 1) / 2))
                ) * (1 - x**2 / d)**((d - 3) / 2)
@@ -134,7 +137,7 @@ def make_grid(dist, d=None, n_points=None):
     raise ValueError(f"unknown dist {dist!r}")
 
 
-def cached_lloyd_max(dist, N, d=None, n_points=None, max_iter=200, tol=1e-8,
+def cached_lloyd_max(dist, N, d=None, x_range=5, n_points=None, max_iter=200, tol=1e-8,
                      recompute=False, verbose=False):
     """
     Lloyd-Max with disk caching.
@@ -146,11 +149,11 @@ def cached_lloyd_max(dist, N, d=None, n_points=None, max_iter=200, tol=1e-8,
     """
     CACHE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "lm_cache")
 
-    x, pdf = make_grid(dist, d, n_points)
+    x, pdf = make_grid(dist, d, n_points, x_range)
     # Normalize PDF
     pdf = pdf / trapezoid(pdf, x)
     tag = "gaussian" if dist == "gaussian" else f"beta_d{d}"
-    fname = f"{tag}_N{N}_pts{len(x)}_it{max_iter}_tol{tol:g}.npz"
+    fname = f"{tag}_N{N}_xrange{x_range}_pts{len(x)}_it{max_iter}_tol{tol:g}.npz"
     path = os.path.join(CACHE_DIR, fname)
 
     if not recompute and os.path.exists(path):
